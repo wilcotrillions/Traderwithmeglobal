@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061225">
+  <meta name="description" content="Secure TradeWithMe Global member access.">
+  <title>Member Dashboard | TradeWithMe Global</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/supabase-client.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body { background: #061225; }
+    .auth-bg { background-image: radial-gradient(circle at 80% 15%, rgba(38,136,255,.18), transparent 35%), linear-gradient(rgba(90,130,190,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(90,130,190,.035) 1px, transparent 1px); background-size: auto, 42px 42px, 42px 42px; }
+    .field { width:100%; border:1px solid rgba(148,163,184,.28); border-radius:.75rem; background:#07172b; padding:.85rem 1rem; color:white; outline:none; }
+    .field:focus { border-color:#2688ff; box-shadow:0 0 0 3px rgba(38,136,255,.14); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; border-radius:.75rem; background:#2563eb; padding:.9rem 1.2rem; color:white; font-weight:700; transition:.15s; }
+    .btn:hover { background:#3b82f6; }
+    .btn:disabled { opacity:.6; cursor:not-allowed; }
+    .notice { display:none; border-radius:.75rem; padding:.85rem 1rem; font-size:.9rem; line-height:1.5; }
+    .notice.show { display:block; }
+  </style>
+</head>
+
+<body class="min-h-screen bg-[#061225] font-sans antialiased text-slate-100">
+<header class="border-b border-white/10 bg-[#061225]/95">
+  <div class="mx-auto flex min-h-[72px] max-w-6xl items-center justify-between px-4 sm:px-6">
+    <a href="/" class="text-lg font-black tracking-tight text-white"><span class="text-blue-400">TRADE</span>WITHME<span class="text-blue-400">GLOBAL</span></a>
+    <a href="/" class="text-sm font-semibold text-slate-300 hover:text-white">Back to homepage</a>
+  </div>
+</header>
+
+<main class="mx-auto min-h-[calc(100vh-72px)] max-w-6xl px-4 py-12 sm:px-6">
+  <div class="flex flex-col justify-between gap-5 border-b border-white/10 pb-8 sm:flex-row sm:items-center">
+    <div><p class="text-xs font-bold uppercase tracking-[.2em] text-blue-400">Private member area</p><h1 class="mt-2 text-3xl font-black text-white">Member dashboard</h1><p class="mt-2 text-sm text-slate-400">Your TradeWithMe Global account overview.</p></div>
+    <button id="logout" class="rounded-lg border border-white/15 px-5 py-3 text-sm font-bold text-slate-200 hover:border-blue-400 hover:text-white">Log out</button>
+  </div>
+  <div id="notice" class="notice mt-6" role="status" aria-live="polite"></div>
+  <section class="mt-8 grid gap-5 md:grid-cols-2">
+    <article class="rounded-2xl border border-white/10 bg-[#091a31] p-6">
+      <p class="text-xs font-bold uppercase tracking-widest text-slate-500">Account profile</p>
+      <h2 id="member-name" class="mt-3 text-2xl font-bold text-white">Loading…</h2>
+      <p id="member-email" class="mt-2 break-all text-sm text-slate-400"></p>
+      <p id="member-since" class="mt-5 text-xs text-slate-500"></p>
+    </article>
+    <article class="rounded-2xl border border-blue-400/20 bg-blue-500/5 p-6">
+      <p class="text-xs font-bold uppercase tracking-widest text-blue-300">Member access</p>
+      <h2 class="mt-3 text-xl font-bold text-white">Your account is connected</h2>
+      <p class="mt-2 text-sm leading-6 text-slate-400">This area is available only while you have a valid signed-in session. Your profile is protected by Supabase Row Level Security.</p>
+    </article>
+  </section>
+  <section class="mt-8 rounded-2xl border border-white/10 bg-[#091a31]/70 p-6">
+    <h2 class="font-bold text-white">Welcome to TradeWithMe Global</h2>
+    <p class="mt-2 text-sm leading-7 text-slate-400">Explore the public market information and educational resources on our homepage. This dashboard currently provides secure account access and profile details; it does not represent a trading account, wallet, deposit facility or investment balance.</p>
+    <a href="/" class="mt-5 inline-flex rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">Return to homepage</a>
+  </section>
+</main>
+<script>
+const client = getSupabaseClient();
+const notice = document.getElementById("notice");
+function showNotice(message) { notice.textContent = message; notice.className = "notice show mt-6 bg-rose-500/10 text-rose-200 border border-rose-400/20"; }
+async function loadDashboard() {
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    window.location.replace("/login.html");
+    return;
+  }
+  const user = sessionData.session.user;
+  document.getElementById("member-email").textContent = user.email || "";
+  const { data: profile, error } = await client.from("profiles")
+    .select("full_name, created_at")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (error) {
+    showNotice("Your account is signed in, but the profile could not be loaded: " + error.message);
+    document.getElementById("member-name").textContent = user.user_metadata?.full_name || "Member";
+    return;
+  }
+  document.getElementById("member-name").textContent =
+    profile?.full_name || user.user_metadata?.full_name || "Member";
+  if (profile?.created_at) {
+    document.getElementById("member-since").textContent =
+      "Member since " + new Date(profile.created_at).toLocaleDateString();
+  }
+}
+client.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
+    window.location.replace("/login.html");
+  }
+});
+document.getElementById("logout").addEventListener("click", async () => {
+  const button = document.getElementById("logout");
+  button.disabled = true; button.textContent = "Signing out…";
+  const { error } = await client.auth.signOut();
+  if (error) { showNotice(error.message); button.disabled = false; button.textContent = "Log out"; }
+  else window.location.replace("/login.html");
+});
+loadDashboard();
+</script>
+
+<footer class="py-8 text-center text-xs text-slate-600">© <span id="year"></span> TradeWithMe Global. All rights reserved.</footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body></html>
